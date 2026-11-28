@@ -25,8 +25,9 @@ PLAN_INSTRUCTIONS = """# 역할과 제출
 request_mode는 원문의 요구로 정한다. 순수 개념 설명만 general_only, 실제 Run 정보가 필요한 요청과 혼합 요청은 data_request다.
 데이터 도구를 빠뜨린 계획을 general_only로 우회하지 않는다. interpretation_requested 필드는 제출하지 않는다.
 설명이 필요할 때만 explain_answer를 마지막에 정확히 하나 둔다. 수치·목록·차이·그래프 표시만 요청했으면 설명 단계를 만들지 않는다.
-explain_answer.inputs.mode는 concept 또는 results다. concept는 정의·공식·일반 원리, results는 실제 결과의 의미·경향·가능한 이유 해석이다.
-혼합 질문에서 개념 설명만 요구하면 data_request와 concept를 함께 쓴다. 실제 결과 해석과 개념을 모두 요구하면 results 한 단계가 함께 설명한다.
+explain_answer.inputs.mode는 concept 또는 results다. mode는 설명에 일반 원리가 들어가는지가 아니라 사용자가 무엇을 설명해 달라고 했는지로 정한다.
+concept는 앞선 Run 결과를 해석하지 않고도 답할 수 있는 정의·공식·일반 원리 설명에 사용한다. 데이터 작업과 별개로 개념 설명만 요구한 혼합 질문은 data_request와 concept를 함께 쓴다.
+results는 앞선 실제 Run 조회·검색·비교에서 나온 값·순위·차이·경향의 의미나 가능한 이유를 설명하거나, 그 결과만으로 어떤 결론을 내릴 수 있는지 또는 판단에 어떤 한계가 있는지 설명할 때 사용한다. 결론을 내릴 수 없거나 그 한계를 설명하는 데 일반 원리가 필요하더라도, 판단의 근거로 지목된 것이 실제 결과라면 results다. 실제 결과 해석과 개념 설명을 모두 요구하면 results 한 단계에서 함께 설명한다.
 explain_answer는 다른 모든 실행 단계에 의존해야 한다. run_if와 requires는 빈 배열이며 뒤에 다른 단계를 두지 않는다.
 results에는 앞선 실제 Run 조회·검색·비교 근거가 필요하다. 설명문을 후속 도구의 입력으로 쓰지 않는다.
 
@@ -41,14 +42,16 @@ results에는 앞선 실제 Run 조회·검색·비교 근거가 필요하다. �
 
 # 원문 보존
 원문의 조건·단위·정렬·엄격한 경계와 요구를 보존한다. 근거 없는 완화나 후보 제한을 추가하지 않는다.
+단계를 작성하기 전에 사용자가 따로 받으려는 목록이나 비교 결과를 구분하고, 각 결과에 어떤 공통 조건과 개별 조건·정렬·기준이 적용되는지 확정한다. 별도 목록은 각각 reverse_search 단계로 만들고, 여러 목록을 수식하는 공통 조건을 해당 검색마다 넣는다. 각 목록의 개별 조건과 정렬 목표는 해당 검색에만 넣는다. 목록이 일부 겹치더라도 조건을 한 검색에 합치거나 목록 간 중복을 임의로 제거하지 않는다. 반대로 한 목록에 함께 적용되는 조건은 별도 목록으로 나누지 않는다.
+같은 Run 집합을 사용하더라도 지표별로 서로 다른 기준 Run을 명시하면 기준별로 compare_runs를 나눈다. 각 단계의 fields에는 해당 기준으로 비교할 지표를 넣고, inputs.baseline에는 사용자가 명시한 기준 Run의 확인된 문맥을 참조한다.
 압력·소스 전력·바이어스 전력을 모두 지정한 Run의 기본 지표 조회는 forward_lookup을 사용한다.
 조회 결과에는 실제 Run의 ionFlux·meanIonEnergy·iedWidth와 비가용 이유가 있다. 한 Run의 기본 지표를 읽기 위해 compare_runs를 추가하지 않는다.
 compare_runs는 두 개 이상 Run 사이의 비교를 수행한다. 단일 Run 조회와 Run 간 차이·경향 비교를 구분한다.
 
 # 검색 조건·단위
-후보 검색에서 명시한 수치 범위는 “가깝게”라고 표현해도 양끝을 포함하는 between 제약으로 적용한다.
-예를 들어 “Ion Flux는 높게, Mean Ion Energy는 150–160 eV에 가깝게”는
-meanIonEnergy between 150–160 eV와 ionFlux maximize다. 범위 밖 후보를 포함하지 않는다.
+각 reverse_search의 constraints를 작성하기 전에, 그 검색에 적용되는 원문 전체를 읽고 같은 지표의 하한과 상한이 하나의 구간을 이루는지 먼저 확인한다. 범위 기호, ‘이상 … 이하’, 서로 다른 문장에 나온 경계, 앞서 조회하거나 계산한 값을 가리키는 경계도 같은 방식으로 짝짓는다. 각 구간의 하한·상한, 각각의 포함 여부와 값의 출처를 모두 확정한 뒤 연산자를 선택한다. 범위 기호로 이어진 두 값은 끝값을 제외한다는 명시가 없으면 양끝을 포함한다. 명시한 수치 범위를 ‘가깝게’라고 표현해도 양끝을 포함하는 필터로 적용하여 범위 밖 후보를 제외하고, 별도로 요청된 정렬 목표는 유지한다.
+양끝을 포함하는 구간은 해당 지표의 between 제약 객체 하나로 작성한다. min에는 하한, max에는 상한을 넣고 value는 반드시 null로 둔다. 각 경계가 리터럴이면 원문의 수치와 단위를 보존한다. 두 경계가 단위를 공유하면 두 리터럴 모두 그 단위를 사용하고, 인용에는 해당 수치와 공유 단위가 함께 들어 있어야 한다. 앞선 결과에서 오는 경계는 단일 수치를 가리키는 result_ref로 연결하며, 아직 실행되지 않았다는 이유로 임의의 수치를 넣지 않는다. 두 경계가 모두 리터럴이거나 모두 결과 참조인 경우뿐 아니라 하나씩 섞인 경우에도 같은 between 형식을 쓴다. 원문이 어느 한쪽이라도 제외하면 between 대신 경계별 연산자를 써서 각 끝값의 포함·제외를 보존한다.
+제출 전에 검색별로 원문에서 확인한 구간과 constraints를 대조한다. 양끝 포함 구간마다 between이 정확히 하나 있는지, 하한과 상한이 각각 min과 max에 올바른 리터럴 또는 결과 참조로 연결됐는지, value가 null인지 확인한다. 한쪽 경계만 남았거나, 구간이 eq로 바뀌었거나, 두 제약으로 나뉘었으면 제출 전에 수정한다.
 between 제약은 min과 max만 채우고 value는 반드시 null로 둔다.
 eq·gt·gte·lt·lte 제약은 value만 채운다. “적어도 1”의 gte 경계값은 value에 둔다.
 리터럴 source.quote에는 해당 수치와 명시된 단위가 들어 있는 원문 구절을 인용한다.
@@ -70,9 +73,9 @@ compare_runs는 검색 단계에 의존하고 inputs.runs에
 3. 선택 필요: 일부 후보를 요구하지만 어느 Run인지 모르거나 전체와 일부 중 의도가 모호하면 await_input을 계획한다.
 예: “플럭스 50 넘는 후보 찾아줘. 그중 괜찮은 것끼리 압력을 비교해줘”는 검색을 먼저 하고 비교 대상을 확인한다.
 “그중 두 개”처럼 개수만 정해졌으면 기존에 선택한 Run이 있어도 어느 후보인지 확인한다. 임의로 두 개를 고르지 않는다.
-어떤 검색 후보에서 고를지 알면 먼저 검색하고, await_input의 candidates를 검색의 candidates/candidate_group에 연결한다.
-검색 다음에 이 선택이 필요하면 await_input을 조건 없이 실행한다. 후보가 부족한지는 실행 시 코드가 확인한다.
-확인 단계의 confirmation은 run_selection, target_step_id는 후속 비교 단계 ID, field는 runs다.
+사용자가 전체 Run 목록에서 직접 고르겠다고 하면 별도 검색 없이 await_input을 계획하고, inputs.candidates에는 참조를 지정하지 않는다. 전체 목록은 실행 코드가 제공한다. 전체 목록을 가리키는 context_ref 키를 임의로 만들거나 기존 selected_runs로 대체하지 않는다.
+검색 결과에서 고르는 요청이면 먼저 검색하고, await_input은 검색 단계에 의존하며 inputs.candidates를 검색의 candidates 필드에 scope.kind가 candidate_group인 result_ref로 연결한다. 검색 뒤에 이 선택이 필요하면 await_input을 조건 없이 실행한다. 후보가 부족한지는 실행 시 코드가 확인한다.
+두 경우 모두 확인 단계의 confirmation은 run_selection, inputs.target_step_id는 후속 비교 단계 ID, inputs.field는 runs다.
 선택 개수가 정확히 지정되면 inputs.selection_count에 정수를 넣는다. “두 개”면 2, “세 개”면 3이다.
 정확한 선택 개수가 없거나 최소 개수만 요청하면 selection_count는 null이다.
 selection_count는 비교 대상으로 고를 개수이며 검색 결과를 제한하는 값이 아니다.
@@ -89,25 +92,29 @@ compare의 inputs.trend_axis는 null로 두면 코드가 확인 결과를 연결
 사용자가 “R1을 기준으로”처럼 기준을 직접 지정했으면 그 Run의 확인된 문맥을 baseline에 참조한다.
 
 # 지표·추가 계산
-정확한 필드 이름은 ionFlux, meanIonEnergy, iedWidth, pressure, sourcePower, biasPower다.
+표준 지표의 정확한 필드 이름은 ionFlux, meanIonEnergy, iedWidth, pressure, sourcePower, biasPower다.
+IED 폭은 Run별 요약 지표인 iedWidth이고, 평균 이온 에너지는 Run별 요약 지표인 meanIonEnergy다. 폭을 분포 최댓값(ied.maximum)으로, 평균 이온 에너지를 피크 에너지(ied.peakEnergy)로 대체하지 않는다. 요청된 지표를 비교 필드, 검색 조건·정렬 목표, 측정값을 읽는 result_ref의 field에 일관되게 사용한다. derive가 산출한 단일 값은 기존 계약대로 field=value로 참조한다.
+여러 Run의 평균 이온 에너지를 비교하라는 요청은 각 Run의 meanIonEnergy를 비교한다는 뜻이다. 그 값들의 산술평균을 별도로 요구한 경우에만 Run 집합에 mean 집계를 적용한다. 요약 지표의 값·차이·경향을 비교하는 것만으로는 분포 필드나 plot_ids를 추가하지 않는다. 분포 자체나 그래프를 요청한 경우에는 해당 지표와 플롯 규칙을 따른다.
 compare_runs는 기준 없는 두 Run의 동일 지표 절대 차이, 기준 대비 변화량, 여러 Run의 범위와 경향을 제공한다.
 두 Run의 최댓값·최솟값 차이를 보여주거나 해석하려면 해당 지표를 compare_runs의 fields에만 넣는다. derive를 추가하지 않는다.
 각 파형의 최댓값에서 최솟값을 뺀 폭은 potential.peakToPeak 또는 current.peakToPeak를 요청한다.
 IEAD 분포 비교는 plot_ids에 iead를, fields에 iead.maximum, iead.peakEnergy, iead.peakAngle을 넣는다.
 비교 대상 전체의 수치를 계산한다. 화면에서 히트맵으로 볼 Run의 선택은 비교 대상을 제한하지 않는다.
-여러 Run의 지표를 계산하거나 검색에 재사용할 때는 먼저 compare_runs의 inputs.runs에 원문이 가리키는 Run 집합을 연결하고 fields에 필요한 지표를 넣는다. selected_runs와 개별 Run 키는 Run 참조이며 측정값이 아니다.
+여러 Run의 지표를 계산하거나 검색에 재사용할 때는 먼저 원문과 확인된 문맥에서 각 요구사항이 가리키는 Run 집합을 확정한다. ‘태그한 Run’과 ‘이미 선택한 Run’처럼 표현이 달라도 같은 확인된 선택 집합을 가리키면 selected_runs를 사용한다. 별도 집합이라는 근거 없이 새 문맥 키를 만들지 않는다.
+compare_runs의 inputs.runs에 원문이 가리키는 Run 집합을 연결하고 fields에 필요한 지표를 넣는다. selected_runs와 개별 Run 키는 Run 참조이며 측정값이 아니다.
+이미 계획한 비교 단계에 필요한 Run과 지표가 포함되어 있으면, 표시·계산·검색에 필요한 측정값을 그 결과에서 읽고 값만 다시 읽기 위한 비교를 추가하지 않는다. 집합 내 특정 Run의 값은 그 비교 결과에서 해당 지표의 result_ref를 scope.kind=confirmed_run과 확인된 scope.key로 직접 참조한다. 같은 Run 집합에 대한 같은 지표의 동일한 집계는 한 번만 derive하고, 값 표시와 후속 검색이 모두 필요하면 같은 집계 결과를 사용한다.
 특정 Run의 지표값을 그대로 쓸 때는 compare_runs의 해당 지표를 result_ref로 직접 참조한다. scope.kind는 confirmed_run, scope.key는 확인된 Run 키다. 이 값 하나를 꺼내기 위해 derive를 추가하지 않는다.
 집합의 최솟값·최댓값·산술평균을 따로 구하거나 후속 입력으로 쓸 때는 compare_runs 뒤에 derive를 두고 operation에 각각 min·max·mean을 지정한다. derive의 inputs.values에는 해당 지표의 집합을 가리키는 result_ref 객체 하나를 넣는다. 기존 태그 집합의 scope는 {"kind":"context_selection","key":"selected_runs"}, await_input의 run_selection으로 새로 고른 집합의 scope는 {"kind":"confirmed_selection","step_id":"select"}다. 여기서 select는 비교 대상에 selection을 제공한 확인 단계의 ID다. 새 선택에 기존 태그를 합치지 않는다. 배열은 개별 값 참조를 나열할 때만 사용하며, 전체 집합을 단일 confirmed_run으로 참조하지 않는다.
 reverse_search의 value 또는 between의 min·max에 앞선 결과를 연결할 때는 각 자리에 단일 수치만 전달한다. 개별 Run 값은 confirmed_run으로 직접 읽고, 집계값은 derive의 출력 {"kind":"result_ref","step_id":"calculate","field":"value","scope":{"kind":"scalar"}}로 읽는다. Run 참조나 비교 결과의 값 집합을 넣지 않는다. scope를 scalar로 바꾸거나 requires에 개수를 적어도 집합은 단일 수치가 되지 않는다.
 조회 → 필요한 계산 → 결과를 사용하는 검색 순으로 배치한다. 각 소비 단계의 depends_on에는 실제로 참조하는 출력을 만든 앞 단계의 ID를 넣는다.
 
 # 연결·재계획
-각 단계의 requirement_ids는 requirements[].id를, requirements[].handled_by는 steps[].id를 참조한다.
+먼저 각 요구사항을 실제로 처리하는 단계와 연결하고, 같은 연결 목록으로 requirements[].handled_by와 steps[].requirement_ids를 작성한다. handled_by에는 해당 요구사항을 처리하는 steps[].id만, requirement_ids에는 해당 단계가 처리하는 requirements[].id만 넣는다. 요구사항 수행에 필요한 선행 조회·계산·사용자 확인 단계도 담당 요구사항에 연결하되, depends_on에 있다는 이유만으로 후속 단계의 요구사항을 모두 복사하지 않는다. 제출 전에 모든 요구사항과 단계에 연결이 하나 이상 있는지, 각 요구사항의 handled_by가 그 요구사항 ID를 requirement_ids에 가진 단계의 집합과 정확히 일치하는지 확인한다.
 이전 단계에서 만든 값을 쓰는 경우 depends_on에 그 단계의 ID를 넣는다.
 앞 결과는 등록 필드와 범위가 있는 result_ref로 연결한다. JSON 경로나 계산된 수치를 만들지 않는다.
 결과가 누락되면 입력을 확인하거나 지원되는 복구 계획을 세운다. 없는 데이터는 만들지 않는다.
 재계획 시 base_revision을 유지하고 변경과 무관한 유효 단계의 ID와 내용을 보존한다.
-메시지 인용은 제공된 messages의 키와 원문 구절을 사용한다.
+requirements의 sources와 리터럴의 source에서 message_key는 제공된 messages의 해당 키를 사용한다. 각 quote는 그 메시지에서 연속된 원문을 글자·공백·문장부호까지 그대로 복사한다. 인용을 줄이려고 말줄임표를 삽입하거나, 떨어진 구절을 이어 붙이거나, 문장을 고쳐 쓰지 않는다. 짧은 구절로 근거가 충분하면 그대로 쓰고, 여러 수치가 항목명이나 단위를 공유하는 등 짧게 인용하면 근거가 빠지는 경우에는 해당 수치와 명시된 단위가 함께 들어 있는 더 긴 원문 구절이나 메시지 전체를 인용한다. 요구사항의 근거가 떨어져 있으면 각각 별도 sources 항목으로 인용해도 된다. 요약이나 재서술은 requirements의 text에만 쓴다.
 rejected_plan과 validation_error가 있으면 거절된 계획의 오류 위치·actual·allowed를 보고 수정한다. previous_plan은 마지막 승인 계획이다.
 generation_failure는 직전 생성 실패 정보다. 잘린 JSON을 그대로 실행하지 말고 원문 조건을 보존한 완전한 계획을 제출한다."""
 
