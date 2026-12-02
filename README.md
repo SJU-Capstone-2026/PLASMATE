@@ -126,9 +126,9 @@ test -f .env || cp .env.example .env
 
 Luna는 **기준 계획 지침서**를 읽고 최초 계획을 만듭니다. Sol은 학습용 100문항에서 그 계획이 정답과 달랐던 사례를 보고 규칙 하나를 수정합니다. 수정본이 학습 검증과 별도 평가 50문항을 모두 통과하면 새 기준 지침서가 됩니다. **다음 회차가 시작되면 파이프라인이 이 지침서를 자동으로 불러와 Luna의 계획 생성에 사용합니다.** 평가용 문항은 채택 검증에만 씁니다.
 
-![일반 V2 자동개선 순환. Luna 최초 계획의 학습 실패를 보고 Sol이 규칙을 고치면, 검증을 통과한 수정본이 다음 회차 Luna의 기준 계획 지침서로 돌아갑니다](docs/images/v2-prompt-improvement-dark.png)
+[![일반 V2 실행 그래프와 지침서 자동개선. 초록색 선은 검증을 통과한 지침서가 다음 회차 Luna의 계획 입력으로 돌아가는 경로입니다](docs/images/general-v2-instruction-cycle-dark.png)](docs/images/general-v2-instruction-cycle-dark.png)
 
-[밝은 배경으로 보기](docs/images/v2-prompt-improvement.png)
+[밝은 배경으로 보기](docs/images/general-v2-instruction-cycle.png)
 
 **일반 V2에서 실험한 이유**는 반복 평가에 걸리는 시간과 모델별 보정의 영향 때문입니다. 로컬 V2는 한 기기에서 Qwen과 Flash를 번갈아 호출하고, Qwen이 놓치기 쉬운 단계 연결과 정렬을 코드로 보완합니다. 학습·평가와 회귀 재실행이 이어지는 이번 실험에서는 모델 전환 대기를 줄이고 지시문 수정 효과를 따로 측정할 수 있도록 일반 V2의 Luna 설정을 고정했습니다.
 
