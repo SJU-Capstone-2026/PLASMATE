@@ -27,15 +27,18 @@
 
 ## 시스템 아키텍처
 
-로컬 V2 최종 평가에서 사용한 웹, 백엔드, 워커, 로컬 모델, 저장소 구성입니다.
+로컬 V2 최종 평가에 사용한 전체 아키텍처입니다. 왼쪽은 웹·백엔드·저장소와 로컬 모델의 연결을, 오른쪽은 워커가 실행하는 LangGraph의 계획·검토·도구 실행 흐름을 보여줍니다.
 
-![PLASMATE 로컬 V2 시스템 아키텍처](docs/images/local-v2-system-architecture.png)
+[![로컬 V2 전체 아키텍처. 시스템 구성과 에이전트 실행 그래프](docs/images/local-v2-system-and-agent.png)](docs/images/local-v2-system-and-agent.png)
 
-그림의 브라우저 세션 확인은 평가 당시 구성입니다. 현재 로컬 웹은 연결 파일 없이 접속하며, 백엔드가 요청 출처를 확인합니다.
+그림의 브라우저 세션 확인은 평가 당시 구성입니다. 현재 로컬 웹은 연결 파일 없이 접속하며, 백엔드가 요청 출처를 확인합니다. [시스템 구성 확대 보기](docs/images/local-v2-system-architecture.png)
 
 ## 로컬 에이전트 구조
 
-![PLASMATE 로컬 V2 에이전트 실행 그래프](docs/images/local-v2-agent-flow-dark.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/local-v2-agent-flow-dark.png">
+  <img src="docs/images/local-v2-agent-flow.png" alt="로컬 V2 에이전트 실행 그래프. Qwen 계획 생성, Flash 검토, 도구 실행과 답변 재작성 경로">
+</picture>
 
 1. **계획 생성·검증** · Qwen이 도구와 입력을 고릅니다. 명확한 패턴에 일치하면 코드가 단계 연결과 정렬을 보정하고, 그 외에는 Qwen 초안을 유지합니다. 두 경로 모두 Python 구조·참조 검증을 거친 뒤 Flash가 남은 의미 항목을 검토합니다.
 2. **도구 실행** · 승인된 계획을 순서대로 실행하고 결과를 실제 Run 원본과 대조합니다. Run이나 비교 기준을 사용자에게 확인해야 하면 선택을 기다렸다가 이어서 실행합니다.
@@ -119,3 +122,16 @@ test -f .env || cp .env.example .env
 ## 추후 개발사항
 
 사용자 질문에 따라 일반 V2 또는 로컬 V2를 자동으로 선택해 요청을 처리하는 **멀티 모델 에이전트**를 개발할 계획입니다.
+
+## 일반 V2 지시문 자동개선 파이프라인
+
+왼쪽은 Luna가 요청 한 건의 실행 계획을 만들고 검토하는 과정입니다. 오른쪽은 **검토 전 최초 계획**을 정답과 대조해 다음 지시문을 만드는 과정입니다. Sol은 학습용 100문항의 실패 기록을 보고 기존 규칙 하나를 골라 수정합니다. 별도 평가용 50문항은 후보 채택에만 사용합니다.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/v2-prompt-improvement-dark.png">
+  <img src="docs/images/v2-prompt-improvement.png" alt="일반 V2 실행 그래프와 자동개선 파이프라인. 학습 실패에서 규칙 수정, 회귀 검증, 평가와 Draft PR까지 이어지는 흐름">
+</picture>
+
+**일반 V2에서 실험한 이유**는 반복 평가에 걸리는 시간과 모델별 보정의 영향 때문입니다. 로컬 V2는 한 기기에서 Qwen과 Flash를 번갈아 호출하고, Qwen이 놓치기 쉬운 단계 연결과 정렬을 코드로 보완합니다. 학습·평가와 회귀 재실행이 이어지는 이번 실험에서는 모델 전환 대기를 줄이고 지시문 수정 효과를 따로 측정할 수 있도록 일반 V2의 Luna 설정을 고정했습니다.
+
+학습과 별도 평가 모두 기준본보다 최초 계획 통과가 1문항 이상 늘어야 합니다. 학습에서 반복 재현된 핵심 회귀가 없고 평가에서 기존 1스텝 성공 문항을 모두 맞히면, 수정안을 커밋해 `main` 대상 Draft PR을 자동으로 엽니다. 관리자 대시보드에는 미달 회차도 포함해 수정 이유, 스텝별 통과 수와 회귀 재현 결과가 남습니다. [36회차 수정 PR](https://github.com/SJU-Capstone-2026/PLASMATE/pull/53)
