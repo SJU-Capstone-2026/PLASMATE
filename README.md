@@ -35,10 +35,9 @@
 
 ## 로컬 에이전트 구조
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/local-v2-agent-flow-dark.png">
-  <img src="docs/images/local-v2-agent-flow.png" alt="로컬 V2 에이전트 실행 그래프. Qwen 계획 생성, Flash 검토, 도구 실행과 답변 재작성 경로">
-</picture>
+![로컬 V2 에이전트 실행 그래프. Qwen 계획 생성, Flash 검토, 도구 실행과 답변 재작성 경로](docs/images/local-v2-agent-flow-dark.png)
+
+[밝은 배경으로 보기](docs/images/local-v2-agent-flow.png)
 
 1. **계획 생성·검증** · Qwen이 도구와 입력을 고릅니다. 명확한 패턴에 일치하면 코드가 단계 연결과 정렬을 보정하고, 그 외에는 Qwen 초안을 유지합니다. 두 경로 모두 Python 구조·참조 검증을 거친 뒤 Flash가 남은 의미 항목을 검토합니다.
 2. **도구 실행** · 승인된 계획을 순서대로 실행하고 결과를 실제 Run 원본과 대조합니다. Run이나 비교 기준을 사용자에게 확인해야 하면 선택을 기다렸다가 이어서 실행합니다.
@@ -127,10 +126,9 @@ test -f .env || cp .env.example .env
 
 왼쪽은 Luna가 요청 한 건의 실행 계획을 만들고 검토하는 과정입니다. 오른쪽은 **검토 전 최초 계획**을 정답과 대조해 다음 지시문을 만드는 과정입니다. Sol은 학습용 100문항의 실패 기록을 보고 기존 규칙 하나를 골라 수정합니다. 별도 평가용 50문항은 후보 채택에만 사용합니다.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/v2-prompt-improvement-dark.png">
-  <img src="docs/images/v2-prompt-improvement.png" alt="일반 V2 실행 그래프와 자동개선 파이프라인. 학습 실패에서 규칙 수정, 회귀 검증, 평가와 Draft PR까지 이어지는 흐름">
-</picture>
+![일반 V2 실행 그래프와 자동개선 파이프라인. 학습 실패에서 규칙 수정, 회귀 검증, 평가와 Draft PR까지 이어지는 흐름](docs/images/v2-prompt-improvement-dark.png)
+
+[밝은 배경으로 보기](docs/images/v2-prompt-improvement.png)
 
 **일반 V2에서 실험한 이유**는 반복 평가에 걸리는 시간과 모델별 보정의 영향 때문입니다. 로컬 V2는 한 기기에서 Qwen과 Flash를 번갈아 호출하고, Qwen이 놓치기 쉬운 단계 연결과 정렬을 코드로 보완합니다. 학습·평가와 회귀 재실행이 이어지는 이번 실험에서는 모델 전환 대기를 줄이고 지시문 수정 효과를 따로 측정할 수 있도록 일반 V2의 Luna 설정을 고정했습니다.
 
